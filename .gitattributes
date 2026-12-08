@@ -1,0 +1,2 @@
+# Хранить тексты с LF на любой системе: в news.yml шаги shell ломаются от CRLF.
+* text=auto eol=lf

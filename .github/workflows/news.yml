@@ -1,0 +1,55 @@
+# Обновляет public/news.json с главной advpalata-irk.ru и публикует его на GitHub Pages.
+# Запуск: каждые 4 часа, после каждого push в main и вручную (кнопка Run workflow).
+
+name: Новости
+
+on:
+  schedule:
+    - cron: "15 */4 * * *" # UTC
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # коммит public/news.json
+  pages: write # публикация на GitHub Pages
+  id-token: write # публикация на GitHub Pages
+
+concurrency:
+  group: news
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: python3 fetch.py
+
+      # Коммит раз в сутки (в news.json меняется дата) заодно не даёт GitHub
+      # выключить расписание после 60 дней без активности в репозитории.
+      - name: Коммит
+        run: |
+          if git diff --quiet public/news.json; then
+            echo "Изменений нет"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/news.json
+          git commit -m "Новости за $(date -u +%F)"
+          git push
+
+      # Если Pages для аккаунта недоступен, шаги ниже молча пропускаются —
+      # блок на vka38.ru тогда берёт news.json с raw.githubusercontent.com.
+      - uses: actions/configure-pages@v5
+        continue-on-error: true
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        continue-on-error: true
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        continue-on-error: true
